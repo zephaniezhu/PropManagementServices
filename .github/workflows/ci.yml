@@ -1,4 +1,6 @@
 # Build and test every backend service on each pull request and on every push to master.
+# On master, once everything passes, build one image per service and push it to Artifact
+# Registry tagged with the commit SHA (setup: scripts/gcp/setup-image-registry.sh).
 # The frontend lives in its own repository (PropManagementServices-UI) with its own workflow.
 name: CI
 
@@ -9,7 +11,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but let every master run finish so each merge gets its images.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -115,3 +118,53 @@ jobs:
               importlib.import_module(name)
           print(f"imported {len(names)} modules: {', '.join(names)}")
           PY
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: [dotnet, dotnet-integration, ingestion]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job request a GitHub OIDC token for Workload Identity Federation
+    env:
+      REGISTRY: us-west2-docker.pkg.dev
+      IMAGE_PREFIX: us-west2-docker.pkg.dev/proptrack-516206/proptrack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: auth-service,      dockerfile: AuthService/AuthService.Api/Dockerfile }
+          - { image: listings-service,  dockerfile: ListingsService/ListingsService.Api/Dockerfile }
+          - { image: deals-service,     dockerfile: DealsService/DealsService.Api/Dockerfile }
+          - { image: documents-service, dockerfile: DocumentsService/DocumentsService.Api/Dockerfile }
+          - { image: search-service,    dockerfile: SearchService/SearchService.Api/Dockerfile }
+          - { image: ai-service,        dockerfile: AiService/AiService.Api/Dockerfile }
+          - { image: ingestion-service, dockerfile: IngestionService/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      # No key file: GitHub's OIDC token is exchanged for short-lived credentials of the
+      # github-ci service account, which may only write to this one registry repository.
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: github-ci@proptrack-516206.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+      - uses: docker/setup-buildx-action@v3
+      # Same build context as docker-compose (src/). The SHA tag is the only tag: an image is
+      # built once per commit and later deployed unchanged, never rebuilt per environment.
+      - uses: docker/build-push-action@v6
+        with:
+          context: src
+          file: src/${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
