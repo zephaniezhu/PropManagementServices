@@ -164,6 +164,8 @@ jobs:
           context: src
           file: src/${{ matrix.dockerfile }}
           platforms: linux/amd64
+          # One plain manifest per push, so "keep the last 5" counts images, not attestations.
+          provenance: false
           push: true
           tags: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}

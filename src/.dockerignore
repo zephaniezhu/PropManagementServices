@@ -1,2 +1,10 @@
+# Build context is src/. Keep it to source and project files: anything listed here is
+# never sent to the Docker daemon and can't invalidate a layer cache.
 **/bin
 **/obj
+**/*.Tests
+**/.venv
+**/__pycache__
+**/*.egg-info
+**/*.http
+**/.DS_Store
