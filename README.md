@@ -62,6 +62,27 @@ Then start the [UI](https://github.com/zephaniezhu/PropManagementServices-UI) (`
 
 Documents are loaded through the real upload flow with `scripts/seed_deal_documents.py` (see the script header for usage). The PDF corpus itself is not included in this repo.
 
+## CI and images
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `master`:
+
+1. **Unit tests**: build and test each .NET service (a matrix of six), plus a dependency install, compile, and import check of every ingestion-service module.
+2. **Integration tests**: AiService (Redis) and DealsService (Kafka + Postgres) against real containers via Testcontainers. Locally these skip when Docker is missing; in CI `REQUIRE_CONTAINERS=true` makes a missing container fail red.
+3. **Images** (`master` only, after all tests pass): one image per service, pushed to Artifact Registry (`us-west2-docker.pkg.dev/proptrack-516206/proptrack`) and tagged with the commit SHA. GitHub signs in to Google Cloud with Workload Identity Federation, so no key file exists. Only this repository's `master` branch is trusted, and the service account can only write to that one repository. Setup: [`scripts/gcp/setup-image-registry.sh`](scripts/gcp/setup-image-registry.sh).
+
+Each image is built once per commit and promoted unchanged; there is no per-environment rebuild and no `latest` tag. A cleanup policy keeps the 5 newest images per service.
+
+Image sizes (linux/amd64, compressed, measured at `bfcbca1`):
+
+| Image | Size | | Image | Size |
+|---|---|---|---|---|
+| auth-service | 99 MB | | search-service | 129 MB |
+| listings-service | 131 MB | | ai-service | 133 MB |
+| deals-service | 131 MB | | ingestion-service | 1.28 GB |
+| documents-service | 132 MB | | | |
+
+The .NET images are multi-stage (SDK to build, ASP.NET runtime to run). ingestion-service is ten times larger because it ships CPU-only PyTorch and the Docling layout and table models, baked in so startup never downloads anything.
+
 ## MCP server
 
 ai-service also serves the assistant's six read-only tools over the [Model Context Protocol](https://modelcontextprotocol.io), so outside AI apps (Claude Code, Claude Desktop, MCP Inspector) can use PropTrack data.

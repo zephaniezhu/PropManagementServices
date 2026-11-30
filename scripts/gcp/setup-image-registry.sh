@@ -48,6 +48,10 @@ exists gcloud artifacts repositories describe "$REPOSITORY" --location="$REGION"
     --repository-format=docker --location="$REGION" \
     --description="PropTrack service images, tagged with the git commit SHA"
 
+# Keep the 5 newest images per service and delete the rest (runs daily on Google's side).
+gcloud artifacts repositories set-cleanup-policies "$REPOSITORY" --location="$REGION" \
+  --policy="$(dirname "$0")/cleanup-policy.json" --no-dry-run
+
 echo "== Service account ${SA_EMAIL}"
 exists gcloud iam service-accounts describe "$SA_EMAIL" ||
   gcloud iam service-accounts create "$SERVICE_ACCOUNT" \
