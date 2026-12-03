@@ -25,6 +25,8 @@
     <!-- Referenced directly, not through the Api: AiService.Api sets
          DisableTransitiveProjectReferences, and ErrorCodes lives in Business. -->
     <ProjectReference Include="..\AiService.Business\AiService.Business.csproj" />
+    <!-- For the ledger query test, which runs the repository against a real Postgres. -->
+    <ProjectReference Include="..\AiService.DataAccess\AiService.DataAccess.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +37,9 @@
          script is atomic against concurrent clients, and no in-memory fake can be
          wrong in the ways a real server is right. -->
     <PackageReference Include="Testcontainers.Redis" Version="4.1.0" />
+    <!-- A real Postgres for the month-to-date spend query: created_at is text, and the
+         query relies on Postgres comparing it the way the timestamps sort. -->
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.1.0" />
   </ItemGroup>
 
 </Project>

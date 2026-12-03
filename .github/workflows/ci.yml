@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Testcontainers: Redis for AiService, Kafka + Postgres for DealsService.
+        # Testcontainers: Redis + Postgres for AiService, Kafka + Postgres for DealsService.
         service: [AiService, DealsService]
     env:
       # Locally the fixtures skip when Docker is missing; here a missing container fails red.

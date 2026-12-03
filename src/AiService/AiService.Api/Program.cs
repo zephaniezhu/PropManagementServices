@@ -1,6 +1,8 @@
 using AiService.Api.Infrastructure;
 using AiService.Api.Mcp;
 using AiService.Business;
+using AiService.Business.Spend;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +48,12 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Before anything else runs: production must not boot with either spend limit switched off.
+ProductionSafety.Validate(
+    app.Environment,
+    app.Services.GetRequiredService<RateLimitOptions>(),
+    app.Services.GetRequiredService<IOptions<SpendLimitOptions>>().Value);
+
 // Apply migrations and seed the prompt templates before serving traffic.
 await app.Services.InitializeDatabaseAsync();
 
@@ -57,7 +65,9 @@ app.UseAuthorization();
 
 // After authorization, not before: the limiter partitions on the "sub" claim, so the
 // principal has to exist by the time it runs. It also means an unauthenticated caller is
-// already a 401 and never consumes anyone's budget.
+// already a 401 and never consumes anyone's budget. The monthly spend limit goes first, so
+// a request refused for budget does not also spend one of the user's window permits.
+app.UseAiSpendLimit();
 app.UseAiRateLimiter();
 
 app.MapControllers();

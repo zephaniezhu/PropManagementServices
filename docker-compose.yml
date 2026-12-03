@@ -398,6 +398,14 @@ services:
       # Set RateLimit__Enabled=false to let scripts/eval_ragas.py run unthrottled; that
       # also skips the Redis connection entirely, so the container is not needed for it.
       RateLimit__Enabled: ${AI_RATE_LIMIT_ENABLED:-true}
+      # Monthly spend ceilings per provider, counted from ai_request_log — see
+      # SpendLimitOptions. AI_SPEND_LIMIT_ENABLED=false for eval runs, like the line above.
+      SpendLimit__Enabled: ${AI_SPEND_LIMIT_ENABLED:-true}
+      SpendLimit__AnthropicMonthlyUsd: ${AI_ANTHROPIC_MONTHLY_USD:-20}
+      SpendLimit__OpenAiMonthlyUsd: ${AI_OPENAI_MONTHLY_USD:-10}
+      # The local stack is not production. In Production ai-service refuses to start with
+      # either limit above switched off (ProductionSafety), which would block eval runs here.
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Redis: "ai-rate-limit-redis:6379"
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
       Anthropic__Model: "claude-sonnet-5"

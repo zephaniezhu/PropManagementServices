@@ -3,6 +3,7 @@ using AiService.Business.Assistant.Clients;
 using AiService.Business.Assistant.Tools;
 using AiService.Business.Retrieval;
 using AiService.Business.Security;
+using AiService.Business.Spend;
 using AiService.Business.Workers;
 using AiService.DataAccess;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,6 +28,10 @@ public static class ServiceCollectionExtensions
         services.Configure<DealsOptions>(config.GetSection("Deals"));
         services.Configure<SearchOptions>(config.GetSection("Search"));
         services.Configure<AssistantOptions>(config.GetSection("Assistant"));
+        services.Configure<SpendLimitOptions>(config.GetSection("SpendLimit"));
+
+        // Singleton: it holds the cached month-to-date total shared by every request.
+        services.AddSingleton<SpendGuard>();
 
         var ingestion = config.GetSection("Ingestion").Get<IngestionOptions>() ?? new IngestionOptions();
         services.AddHttpClient<IngestionSearchClient>(client =>

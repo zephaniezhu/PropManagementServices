@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AiService.Business.Events;
+using AiService.Business.Spend;
 using AiService.DataAccess;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,7 @@ public class DealRationaleWorker(
     ModelCallPolicy policy,
     ModelCallThrottle throttle,
     RequestLedger ledger,
+    SpendGuard spend,
     IEventPublisher publisher,
     IOptions<WorkerOptions> options,
     ILogger<DealRationaleWorker> logger)
@@ -37,6 +39,17 @@ public class DealRationaleWorker(
         if (!decision.Generate)
         {
             logger.LogDebug("Deal {DealId}: no rationale needed — {Reason}", snapshot.DealId, decision.Reason);
+            return;
+        }
+
+        // After the gate, so a month at its limit only logs for deals that would really have
+        // cost a call. Nothing is recorded, so the deal is written once the month turns over
+        // and it is next published.
+        var budget = await spend.CheckAsync(AiProvider.OpenAi, ct);
+        if (!budget.Allowed)
+        {
+            logger.LogWarning("Deal {DealId}: rationale skipped, OpenAI spend limit {State}",
+                snapshot.DealId, budget.LedgerUnavailable ? "unavailable" : "reached");
             return;
         }
 

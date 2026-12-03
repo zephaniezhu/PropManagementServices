@@ -47,5 +47,9 @@ public static class ErrorCodes
 
     /// <summary>The caller is asking faster than their budget allows. Emitted by the rate
     /// limiter middleware, and available here so a service can reach the same status.</summary>
-    public const string RateLimited = "RATE_LIMITED"; // 502
+    public const string RateLimited = "RATE_LIMITED"; // 429
+
+    /// <summary>The provider's monthly spend limit is reached — 429 with a Retry-After at the
+    /// start of next month. Emitted by the spend limit middleware.</summary>
+    public const string AiBudgetExhausted = "AI_BUDGET_EXHAUSTED"; // 429
 }
